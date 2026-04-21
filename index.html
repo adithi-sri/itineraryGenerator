@@ -1,0 +1,85 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <title>Travel Help AI Chat</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <style>
+        .chat-scroll::-webkit-scrollbar { width: 4px; }
+        .chat-scroll::-webkit-scrollbar-thumb { background: #4a5568; border-radius: 10px; }
+    </style>
+</head>
+<body class="bg-slate-900 text-white h-screen flex items-center justify-center p-4">
+
+    <div class="w-full max-w-2xl bg-slate-800 rounded-2xl shadow-2xl flex flex-col h-[80vh]">
+        <div class="p-4 border-b border-slate-700 flex justify-between items-center">
+            <h1 class="text-xl font-bold text-orange-500">Travel AI</h1>
+        </div>
+
+        <div id="chat-box" class="flex-1 overflow-y-auto p-6 space-y-4 chat-scroll">
+            <div class="bg-slate-700 p-3 rounded-lg max-w-[85%] self-start">
+                Hi! I'm your AI travel planner. Where are you thinking of going for your next trip?
+            </div>
+        </div>
+
+        <div class="p-4 bg-slate-800 border-t border-slate-700">
+            <div class="flex gap-2">
+                <input id="user-input" type="text" placeholder="Tell me your plans..." 
+                       class="flex-1 bg-slate-900 border border-slate-700 p-3 rounded-xl focus:outline-none focus:ring-2 ring-orange-500">
+                <button onclick="sendChat()" class="bg-orange-600 hover:bg-orange-500 px-6 py-3 rounded-xl font-bold transition">
+                    Send
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        let chatHistory = [];
+
+        async function sendChat() {
+            const input = document.getElementById('user-input');
+            const box = document.getElementById('chat-box');
+            const text = input.value.trim();
+            if (!text) return;
+
+            // Append User Message
+            box.innerHTML += `<div class="bg-orange-600 p-3 rounded-lg max-w-[85%] self-end ml-auto">${text}</div>`;
+            input.value = '';
+            box.scrollTop = box.scrollHeight;
+
+            // Loading state
+            const loadingId = "loading-" + Date.now();
+            box.innerHTML += `<div id="${loadingId}" class="text-slate-500 italic text-sm">AI is thinking...</div>`;
+
+            try {
+                const response = await fetch('http://127.0.0.1:8000/chat', {
+                    method: 'POST',
+                    headers: {'Content-Type': 'application/json'},
+                    body: JSON.stringify({ message: text, history: chatHistory })
+                });
+
+                const data = await response.json();
+                document.getElementById(loadingId).remove();
+
+                // Append AI Message
+                const bubbleClass = data.is_final ? "bg-emerald-900 border border-emerald-500" : "bg-slate-700";
+                box.innerHTML += `<div class="${bubbleClass} p-4 rounded-lg max-w-[95%] whitespace-pre-wrap leading-relaxed">${data.response}</div>`;
+                
+                // Update History
+                chatHistory.push({role: "user", content: text});
+                chatHistory.push({role: "assistant", content: data.response});
+                
+                box.scrollTop = box.scrollHeight;
+
+            } catch (err) {
+                document.getElementById(loadingId).innerText = "Error connecting to backend.";
+            }
+        }
+
+        // Allow 'Enter' key to send
+        document.getElementById('user-input').addEventListener('keypress', (e) => {
+            if (e.key === 'Enter') sendChat();
+        });
+    </script>
+</body>
+</html>
